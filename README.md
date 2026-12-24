@@ -16,7 +16,7 @@ A small, classic, responsive private-messaging website.
 1. This app uses the existing RAMN SITE Supabase project:
    - Project URL: `https://tuiehgyscvwummvqyerm.supabase.co`
    - Browser publishable key is in `index.html`. It is designed to be public; never put a service-role or secret key in browser code.
-2. In the Supabase SQL Editor for that same project, run all of `schema.sql`.
+2. The chat tables, row-level security policies, RPC function, and Realtime publication have already been created in the connected Supabase project. `schema.sql` is kept here as a reproducible setup script; run it only if you are setting up another project or need to reapply it.
    - It expects the existing RAMN SITE `public.profiles` table, with `id` and `username` columns.
    - New accounts must be inserted into `profiles` by the existing RAMN SITE auth trigger. If your project does not have that trigger, configure the same profile-creation trigger used by RAMN SITE before using chat.
 3. For Google login, open Supabase Dashboard → Authentication → Sign In / Providers → Google. Enable Google and enter the OAuth Client ID and Client Secret from Google Cloud Console. Add your deployed site URL to Supabase's allowed redirect URLs. The button is already wired to Supabase OAuth, but Google cannot sign in until this provider setup is complete.

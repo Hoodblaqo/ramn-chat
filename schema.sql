@@ -133,3 +133,21 @@ begin
 exception when undefined_object then
   raise notice 'Realtime publication is unavailable; messages will still load on refresh.';
 end $$;
+
+
+-- Keep conversations ordered by their latest message.
+create or replace function public.touch_chat_room()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.chat_rooms set updated_at = new.created_at where id = new.room_id;
+  return new;
+end;
+$$;
+revoke all on function public.touch_chat_room() from public;
+drop trigger if exists chat_messages_touch_room on public.chat_messages;
+create trigger chat_messages_touch_room after insert on public.chat_messages
+for each row execute function public.touch_chat_room();
