@@ -190,7 +190,7 @@ begin
  if me is null then raise exception 'Sign in first.'; end if;
  if length(trim(coalesce(p_name,'')))<1 or length(trim(p_name))>60 then raise exception 'Group name must be 1–60 characters.'; end if;
  insert into public.chat_rooms(direct_key,created_by,is_group,room_name,invite_code)
- values('group:'||gen_random_uuid()::text,me,true,trim(p_name),encode(gen_random_bytes(18),'hex')) returning id into rid;
+ values('group:'||gen_random_uuid()::text,me,true,trim(p_name),replace(gen_random_uuid()::text,'-','')) returning id into rid;
  insert into public.chat_members(room_id,user_id) values(rid,me);
  foreach member_id in array coalesce(p_members,'{}'::uuid[]) loop
   if member_id<>me and exists(select 1 from public.profiles p where p.id=member_id) then
@@ -206,7 +206,7 @@ create or replace function public.make_group_invite(p_room uuid) returns text
 language plpgsql security definer set search_path=''
 as $$ declare code text; begin
  if not exists(select 1 from public.chat_members m join public.chat_rooms r on r.id=m.room_id where m.room_id=p_room and m.user_id=auth.uid() and r.is_group) then raise exception 'You are not a member of this group.'; end if;
- update public.chat_rooms set invite_code=coalesce(invite_code,encode(gen_random_bytes(18),'hex')) where id=p_room returning invite_code into code;
+ update public.chat_rooms set invite_code=coalesce(invite_code,replace(gen_random_uuid()::text,'-','')) where id=p_room returning invite_code into code;
  return code;
 end $$;
 revoke all on function public.make_group_invite(uuid) from public;
