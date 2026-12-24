@@ -169,7 +169,7 @@ drop policy if exists "profiles owner update" on public.profiles;
 create policy "profiles owner update" on public.profiles for update to authenticated using (id=(select auth.uid())) with check (id=(select auth.uid()));
 grant select on public.profiles to authenticated;
 revoke update on public.profiles from authenticated;
-grant update(display_name,avatar_url) on public.profiles to authenticated;
+grant update(username,display_name,avatar_url,bio) on public.profiles to authenticated;
 
 -- Public avatar images; uploads are restricted to the signed-in user's own folder.
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
@@ -226,7 +226,7 @@ grant execute on function public.join_group_invite(text) to authenticated;
 
 create or replace function public.is_ramn_admin() returns boolean
 language sql stable security definer set search_path=''
-as $$ select exists(select 1 from public.profiles p where p.id=(select auth.uid()) and lower(p.username)='ramn'); $$;
+as $$ select exists(select 1 from public.ramn_admins a where a.user_id=(select auth.uid())); $$;
 revoke all on function public.is_ramn_admin() from public;
 grant execute on function public.is_ramn_admin() to authenticated;
 

@@ -13,7 +13,7 @@ RAMN CHAT is a responsive email/password chat app with a classic, compact interf
 ## Database update
 The app uses the existing Supabase project configured in `index.html`. Open the Supabase SQL Editor for that project and run the complete updated `schema.sql`. It is designed to be safe to re-run over the existing RAMN CHAT schema. The migration creates the `ramn-avatars` public image bucket and its user-folder upload policies.
 
-The account that owns the admin panel must have the exact profile username `ramn`. Other users do not see the Admin button, and the database rejects admin RPC calls from non-owner accounts.
+The admin panel is authorized by the existing `public.ramn_admins` owner record (currently the account whose profile is `@ramn`). Other users do not see the Admin button, and the database rejects admin RPC calls from non-owner accounts. Users can change their own username without gaining owner privileges.
 
 ## Publish
 GitHub Pages serves the root `index.html` from the `main` branch.
