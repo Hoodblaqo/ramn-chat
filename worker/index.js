@@ -16,6 +16,7 @@ function getCookie(req,name) { return (req.headers.get("Cookie")||"").split(";")
 function validEmail(v) { return typeof v==="string" && v.length<=254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }
 function bytesFromB64(s) { const raw=atob(s); return Uint8Array.from(raw,c=>c.charCodeAt(0)); }
 async function encryptionKey(env) {
+  if(env.GMAIL_TOKEN_ENCRYPTION_KEY && typeof env.GMAIL_TOKEN_ENCRYPTION_KEY==="object") return env.GMAIL_TOKEN_ENCRYPTION_KEY;
   if(!env.GMAIL_TOKEN_ENCRYPTION_KEY) throw new Error("Gmail token encryption is not configured.");
   const key=bytesFromB64(env.GMAIL_TOKEN_ENCRYPTION_KEY);
   if(key.length!==32) throw new Error("Gmail token encryption key must be 32 bytes.");
@@ -61,7 +62,7 @@ async function tokenUser(env,token,purpose) {
   return env.DB.prepare("SELECT t.id AS token_id,u.id,u.email,u.username FROM auth_tokens t JOIN users u ON u.id=t.user_id WHERE t.token_hash=? AND t.purpose=? AND t.expires_at>?").bind(digest,purpose,Math.floor(Date.now()/1000)).first();
 }
 async function googleOAuthStart(env) {
-  if(!env.GMAIL_CLIENT_ID||!env.GMAIL_TOKEN_ENCRYPTION_KEY) return new Response("Google OAuth is not configured yet.",{status:503});
+  if(!env.GMAIL_CLIENT_ID||!env.GMAIL_CLIENT_SECRET||!env.GMAIL_TOKEN_ENCRYPTION_KEY) return new Response("Google OAuth is not configured yet.",{status:503});
   const state=randomToken(32), digest=hex(await crypto.subtle.digest("SHA-256",encoder.encode(state)));
   await env.DB.prepare("INSERT INTO oauth_states(state_hash,expires_at) VALUES(?,?)").bind(digest,Math.floor(Date.now()/1000)+600).run();
   const redirect="https://ramn-chat-api.ramnfiras.workers.dev/auth/google/callback";
@@ -94,12 +95,12 @@ async function handle(req,env) {
   const headers={"Access-Control-Allow-Origin":ORIGIN,"Access-Control-Allow-Credentials":"true","Vary":"Origin"};
   if(req.method==="GET" && path==="/auth/google/start") return googleOAuthStart(env);
   if(req.method==="GET" && path==="/auth/google/callback") return googleOAuthCallback(req,env);
-  if(path==="/health") return json({ok:true,service:"RAMN CHAT API",gmailConfigured:!!(env.GMAIL_CLIENT_ID&&env.GMAIL_CLIENT_SECRET&&env.GMAIL_REFRESH_TOKEN)},200,headers);
+  if(path==="/health") { const connected=!!(env.GMAIL_CLIENT_ID&&env.GMAIL_CLIENT_SECRET&&await env.DB.prepare("SELECT name FROM app_secrets WHERE name='gmail_refresh_token'").first()); return json({ok:true,service:"RAMN CHAT API",gmailConfigured:connected},200,headers); }
   if(req.method!=="POST") return json({error:"Not found."},404,headers);
   let body; try { body=await req.json(); } catch { return json({error:"Invalid JSON."},400,headers); }
   if(path==="/auth/signup") {
     const email=String(body.email||"").trim().toLowerCase(), username=String(body.username||"").trim().toLowerCase(), password=String(body.password||"");
-    if(!validEmail(email)||!/^[a-z0-9_]{2,20}$/.test(username)||password.length<10||password.length>128) return json({error:"Enter a valid email, username (2â20 letters/numbers/underscores), and password (10â128 characters)."},400,headers);
+    if(!validEmail(email)||!/^[a-z0-9_]{2,20}$/.test(username)||password.length<10||password.length>128) return json({error:"Enter a valid email, username (2Ã¢ÂÂ20 letters/numbers/underscores), and password (10Ã¢ÂÂ128 characters)."},400,headers);
     const exists=await env.DB.prepare("SELECT id FROM users WHERE email=? OR username=?").bind(email,username).first();
     if(exists) return json({error:"That email or username is already registered."},409,headers);
     const id=randomToken(18), hp=await passwordHash(password);
@@ -134,7 +135,7 @@ async function handle(req,env) {
     return json({ok:true,message:"If that account exists, a reset link will be sent."},200,headers);
   }
   if(path==="/auth/reset") {
-    const token=String(body.token||""), password=String(body.password||""); if(password.length<10||password.length>128)return json({error:"Password must be 10â128 characters."},400,headers);
+    const token=String(body.token||""), password=String(body.password||""); if(password.length<10||password.length>128)return json({error:"Password must be 10Ã¢ÂÂ128 characters."},400,headers);
     const u=await tokenUser(env,token,"reset"); if(!u)return json({error:"Invalid or expired reset link."},400,headers);
     const hp=await passwordHash(password);
     await env.DB.batch([env.DB.prepare("UPDATE users SET password_salt=?,password_hash=? WHERE id=?").bind(hp.salt,hp.hash,u.id),env.DB.prepare("DELETE FROM auth_tokens WHERE id=?").bind(u.token_id),env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(u.id)]);

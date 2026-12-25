@@ -18,3 +18,16 @@ The current `index.html` still uses Supabase for its UI and chat operations. Thi
 4. The Google OAuth app must grant Gmail API `gmail.send` scope and provide an offline refresh token. Never put OAuth secrets in GitHub or browser code.
 
 The Worker allows requests only from `https://ramns-chat.nx1.lol`. It intentionally returns an error for email-dependent actions until Gmail OAuth is configured.
+
+
+## Google OAuth / Gmail sender (draft, not deployed)
+
+The Worker callback is `https://ramn-chat-api.ramnfiras.workers.dev/auth/google/callback`. Add this exact URI under the Google OAuth Web client’s Authorized redirect URIs. The Worker requests only the Gmail `gmail.send` scope, checks that the Google account is `ramn.site.help@gmail.com`, and encrypts the refresh token with an AES-GCM Cloudflare secret-key binding before storing it in D1.
+
+Required Worker secrets: `GMAIL_CLIENT_ID` (Google OAuth Web client ID) and `GMAIL_CLIENT_SECRET` (Google OAuth Web client secret).
+
+Required bindings: `DB` (D1 database `ramn-chat-db`) and `GMAIL_TOKEN_ENCRYPTION_KEY` (AES-GCM secret key binding, 32 raw bytes, encrypt + decrypt).
+
+OAuth start endpoint: `GET /auth/google/start`.
+
+The current website frontend still uses Supabase. Do not switch production traffic or remove Supabase until frontend auth, profiles, chat, groups, realtime, and admin features have been migrated and tested.
