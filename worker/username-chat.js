@@ -7,11 +7,11 @@ async function passHash(p,s=token(16)){const k=await crypto.subtle.importKey("ra
 function same(a,b){if(!a||!b||a.length!==b.length)return false;let n=0;for(let i=0;i<a.length;i++)n|=a.charCodeAt(i)^b.charCodeAt(i);return n===0;}
 const cookie=(v,age)=>`ramn_session=${v}; Path=/; Max-Age=${age}; HttpOnly; Secure; SameSite=None`;
 function getCookie(r){return(r.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("ramn_session="))?.slice(13)||"";}
-async function current(req,env){const t=getCookie(req);if(!t)return null;const h=await hashHex(t);return env.DB.prepare("SELECT u.id,u.username FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?").bind(h,Math.floor(Date.now()/1000)).first();}
+async function current(req,env,bearer=""){const t=bearer||getCookie(req);if(!t)return null;const h=await hashHex(t);return env.DB.prepare("SELECT u.id,u.username FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?").bind(h,Math.floor(Date.now()/1000)).first();}
 async function member(env,room,user){return !!(await env.DB.prepare("SELECT 1 FROM chat_members WHERE room_id=? AND user_id=?").bind(room,user).first());}
 async function handle(req,env){
  const u=new URL(req.url),p=u.pathname;
- if(req.method==="OPTIONS")return new Response(null,{status:204,headers:{"access-control-allow-origin":ORIGIN,"access-control-allow-credentials":"true","access-control-allow-headers":"Content-Type","access-control-allow-methods":"GET,POST,OPTIONS","vary":"Origin"});
+ if(req.method==="OPTIONS")return new Response(null,{status:204,headers:{"access-control-allow-origin":ORIGIN,"access-control-allow-credentials":"true","access-control-allow-headers":"Content-Type, Authorization","access-control-allow-methods":"GET,POST,OPTIONS","vary":"Origin"});
  if(req.headers.get("Origin")&&req.headers.get("Origin")!==ORIGIN)return json({error:"Origin not allowed."},403);
  if(p==="/health")return json({ok:true,service:"RAMN CHAT API",auth:"username-password",database:"D1"});
  if(p==="/auth/signup"&&req.method==="POST"){
@@ -31,7 +31,7 @@ async function handle(req,env){
   return createSession(env,x.id,x.username);
  }
  if(p==="/auth/logout"&&req.method==="POST"){const t=getCookie(req);if(t)await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await hashHex(t)).run();return new Response(JSON.stringify({ok:true}),{headers:{"content-type":"application/json","access-control-allow-origin":ORIGIN,"access-control-allow-credentials":"true","set-cookie":cookie("",0)}});}
- const me=await current(req,env);if(!me)return json({error:"Please log in."},401);
+ const auth=req.headers.get("Authorization")||"";const bearer=auth.startsWith("Bearer ")?auth.slice(7):"";const me=await current(req,env,bearer);if(!me)return json({error:"Please log in."},401);
  if(p==="/auth/me"&&req.method==="GET")return json({user:me});
  if(p==="/api/users"&&req.method==="GET"){const q=(u.searchParams.get("q")||"").trim().toLowerCase();if(q.length<2)return json({users:[]});const rows=await env.DB.prepare("SELECT id,username FROM users WHERE username LIKE ? AND id<>? ORDER BY username LIMIT 20").bind(q+"%",me.id).all();return json({users:rows.results||[]});}
  if(p==="/api/chats"&&req.method==="GET"){const rows=await env.DB.prepare("SELECT r.id,r.is_group,r.room_name,r.updated_at FROM chat_rooms r JOIN chat_members m ON m.room_id=r.id WHERE m.user_id=? ORDER BY r.updated_at DESC LIMIT 100").bind(me.id).all();return json({chats:rows.results||[]});}
@@ -40,5 +40,5 @@ async function handle(req,env){
  if(p==="/api/messages"&&req.method==="POST"){const b=await req.json(),room=String(b.room_id||""),body=String(b.body||"").trim();if(!room||!await member(env,room,me.id))return json({error:"Chat not found."},404);if(!body||body.length>4000)return json({error:"Message must be 1–4000 characters."},400);const id=token(16),now=Math.floor(Date.now()/1000);await env.DB.batch([env.DB.prepare("INSERT INTO chat_messages(id,room_id,sender_id,body,created_at) VALUES(?,?,?,?,?)").bind(id,room,me.id,body,now),env.DB.prepare("UPDATE chat_rooms SET updated_at=? WHERE id=?").bind(now,room)]);return json({message:{id,room_id:room,sender_id:me.id,body,created_at:now}},201);}
  return json({error:"Not found."},404);
 }
-async function createSession(env,id,username){const t=token(),now=Math.floor(Date.now()/1000);await env.DB.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)").bind(await hashHex(t),id,now+2592000).run();return new Response(JSON.stringify({ok:true,user:{id,username}}),{status:200,headers:{"content-type":"application/json","cache-control":"no-store","access-control-allow-origin":ORIGIN,"access-control-allow-credentials":"true","set-cookie":cookie(t,2592000)}});}
+async function createSession(env,id,username){const t=token(),now=Math.floor(Date.now()/1000);await env.DB.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)").bind(await hashHex(t),id,now+2592000).run();return new Response(JSON.stringify({ok:true,token:t,user:{id,username}}),{status:200,headers:{"content-type":"application/json","cache-control":"no-store","access-control-allow-origin":ORIGIN,"access-control-allow-credentials":"true","set-cookie":cookie(t,2592000)}});}
 export default{async fetch(req,env){try{return await handle(req,env)}catch(e){return json({error:"Server error. Please try again."},500)}}};
