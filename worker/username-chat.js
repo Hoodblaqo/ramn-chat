@@ -11,7 +11,7 @@ async function current(req,env,bearer=""){const t=bearer||getCookie(req);if(!t)r
 async function member(env,room,user){return !!(await env.DB.prepare("SELECT 1 FROM chat_members WHERE room_id=? AND user_id=?").bind(room,user).first());}
 async function handle(req,env){
  const u=new URL(req.url),p=u.pathname;
- if(req.method==="OPTIONS")return new Response(null,{status:204,headers:{"access-control-allow-origin":ORIGIN,"access-control-allow-credentials":"true","access-control-allow-headers":"Content-Type, Authorization","access-control-allow-methods":"GET,POST,OPTIONS","vary":"Origin"});
+ if(req.method==="OPTIONS")return new Response(null,{status:204,headers:{"access-control-allow-origin":ORIGIN,"access-control-allow-credentials":"true","access-control-allow-headers":"Content-Type, Authorization","access-control-allow-methods":"GET,POST,OPTIONS","vary":"Origin"}});
  if(req.headers.get("Origin")&&req.headers.get("Origin")!==ORIGIN)return json({error:"Origin not allowed."},403);
  if(p==="/health")return json({ok:true,service:"RAMN CHAT API",auth:"username-password",database:"D1"});
  if(p==="/auth/signup"&&req.method==="POST"){
