@@ -62,3 +62,7 @@ CREATE TABLE IF NOT EXISTS chat_announcements (
 CREATE TABLE IF NOT EXISTS admins (
  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS oauth_states (id INTEGER PRIMARY KEY AUTOINCREMENT, state_hash TEXT NOT NULL UNIQUE, expires_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS oauth_states_expiry ON oauth_states(expires_at);
+CREATE TABLE IF NOT EXISTS app_secrets (name TEXT PRIMARY KEY, value_iv TEXT NOT NULL, value_ciphertext TEXT NOT NULL, updated_at INTEGER NOT NULL);
